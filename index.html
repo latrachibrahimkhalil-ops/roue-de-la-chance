@@ -1,0 +1,204 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roue de la chance</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  text-align: center;
+  background: #fff7f2;
+  color: #222;
+  padding: 20px;
+}
+h1 { color: #e31837; }
+input, button {
+  padding: 13px;
+  margin: 7px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
+button {
+  background: #e31837;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+button:disabled {
+  background: #aaa;
+  cursor: not-allowed;
+}
+#wheel {
+  width: 300px;
+  height: 300px;
+  max-width: 85vw;
+  max-height: 85vw;
+  border-radius: 50%;
+  border: 7px solid #222;
+  margin: 25px auto;
+  background: conic-gradient(
+    #ffcc00 0deg 32.727deg,
+    #e31837 32.727deg 65.454deg,
+    #ffcc00 65.454deg 98.181deg,
+    #e31837 98.181deg 130.908deg,
+    #ffcc00 130.908deg 163.635deg,
+    #e31837 163.635deg 196.362deg,
+    #ffcc00 196.362deg 229.089deg,
+    #e31837 229.089deg 261.816deg,
+    #ffcc00 261.816deg 294.543deg,
+    #e31837 294.543deg 327.270deg,
+    #333 327.270deg 360deg
+  );
+  transition: transform 5s cubic-bezier(.15,.7,.1,1);
+}
+#result {
+  font-size: 24px;
+  font-weight: bold;
+  margin: 20px;
+}
+#status { min-height: 24px; }
+#game { display: none; }
+</style>
+</head>
+<body>
+
+<h1>🍕 Roue de la chance 🍕</h1>
+
+<div id="login">
+  <h2>Vérifie ton adresse e-mail</h2>
+  <p>Entre ton adresse e-mail pour recevoir ton lien unique.</p>
+  <input id="email" type="email" placeholder="Ton adresse Gmail">
+  <br>
+  <button id="sendCode" onclick="sendCode()">Recevoir mon lien</button>
+  <p id="status"></p>
+</div>
+
+<div id="game">
+  <h2>Tourne la roue !</h2>
+  <div id="wheel"></div>
+  <button id="spin" onclick="spin()">🎯 TOURNER LA ROUE</button>
+  <div id="result"></div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://gpbciqghvjzbntlzzzzl.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdwYmNpcWdodmp6Ym50bHp6enpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NjIwMjksImV4cCI6MjExMzUzODAyOX0.PTMcxAXGbkYQAqyIb2h89Ip8MpL1zoavukMoWHrbIDA";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+async function sendCode() {
+  const email = document.getElementById("email").value.trim();
+  const status = document.getElementById("status");
+
+  if (!email || !email.includes("@")) {
+    status.textContent = "Entre une adresse e-mail valide.";
+    return;
+  }
+
+  status.textContent = "Envoi du lien en cours...";
+
+  const { error } = await supabaseClient.auth.signInWithOtp({
+    email: email,
+    options: { shouldCreateUser: true, emailRedirectTo: window.location.href.split("#")[0] }
+  });
+
+  if (error) {
+    status.textContent = "Erreur : " + error.message;
+  } else {
+    status.textContent = "Lien envoyé ! Vérifie ta boîte e-mail, et aussi tes spams.";
+  }
+}
+
+async function checkSession() {
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (!session) return;
+  const user = session.user;
+  const { data: existing } = await supabaseClient
+    .from("participations").select("resultat").eq("user_id", user.id).maybeSingle();
+  document.getElementById("login").style.display = "none";
+  document.getElementById("game").style.display = "block";
+  if (existing) {
+    alreadyPlayed = true;
+    document.getElementById("spin").disabled = true;
+    document.getElementById("spin").textContent = "PARTIE TERMINÉE";
+    document.getElementById("result").textContent =
+      "Tu as déjà participé. Résultat : " + existing.resultat;
+  }
+}
+checkSession();
+
+const options = [
+  "🥤 BOISSON",
+  "🥤 BOISSON",
+  "🍕 PIZZA",
+  "🍕 PIZZA",
+  "🍕 PIZZA",
+  "🍕 PIZZA",
+  "🍕 PIZZA",
+  "🍰 DESSERT",
+  "🍰 DESSERT",
+  "🍰 DESSERT",
+  "❌ PERDU"
+];
+
+let spinning = false;
+let alreadyPlayed = false;
+let rotation = 0;
+
+async function spin() {
+  if (spinning || alreadyPlayed) return;
+
+  spinning = true;
+  document.getElementById("spin").disabled = true;
+  document.getElementById("result").textContent = "";
+
+  // 1 % de chance de perdre.
+  // 99 % de chance de gagner une récompense.
+  const random = Math.random() * 100;
+  let index;
+
+  if (random < 1) {
+    index = 10;
+  } else {
+    index = Math.floor(Math.random() * 10);
+  }
+
+  const slice = 360 / 11;
+  const center = index * slice + slice / 2;
+  const target = 360 - center;
+
+  const { data: { user } } = await supabaseClient.auth.getUser();
+  const { error: insertError } = await supabaseClient
+    .from("participations")
+    .insert({ user_id: user.id, email: user.email, resultat: options[index] });
+  if (insertError) {
+    spinning = false;
+    alreadyPlayed = true;
+    document.getElementById("result").textContent =
+      "Tu as déjà participé avec cette adresse e-mail.";
+    document.getElementById("spin").textContent = "PARTIE TERMINÉE";
+    return;
+  }
+  rotation += 1800 + target;
+  document.getElementById("wheel").style.transform =
+    "rotate(" + rotation + "deg)";
+
+  setTimeout(() => {
+    document.getElementById("result").textContent =
+      "Résultat : " + options[index];
+
+    spinning = false;
+    alreadyPlayed = true;
+    document.getElementById("spin").textContent = "PARTIE TERMINÉE";
+  }, 5100);
+}
+</script>
+</body>
+</html>
