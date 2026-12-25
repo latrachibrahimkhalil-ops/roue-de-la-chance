@@ -70,10 +70,10 @@ button:disabled {
 
 <div id="login">
   <h2>Vérifie ton adresse e-mail</h2>
-  <p>Entre ton adresse e-mail pour recevoir ton lien unique.</p>
+  <p>Entre ton adresse e-mail pour recevoir ton lien unique et ton code à 6 chiffres.</p>
   <input id="email" type="email" placeholder="Ton adresse Gmail">
   <br>
-  <button id="sendCode" onclick="sendCode()">Recevoir mon lien</button>
+  <button id="sendCode" onclick="sendCode()">Recevoir mon lien et mon code</button> <br> <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Code à 6 chiffres reçu par e-mail"> <br> <button id="verifyCode" onclick="verifyCode()">Valider le code</button>
   <p id="status"></p>
 </div>
 
@@ -93,7 +93,7 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_ANON_KEY
 );
 
-async function sendCode() {
+let spinning=false; let alreadyPlayed=false; let rotation=0;async function sendCode() {
   const email = document.getElementById("email").value.trim();
   const status = document.getElementById("status");
 
@@ -116,7 +116,7 @@ async function sendCode() {
   }
 }
 
-async function checkSession() {
+async function verifyCode(){ const email=document.getElementById("email").value.trim(); const code=document.getElementById("code").value.trim(); const status=document.getElementById("status"); if(!email||!code){status.textContent="Entre ton e-mail et le code à 6 chiffres.";return;} status.textContent="Vérification du code..."; const {error}=await supabaseClient.auth.verifyOtp({email:email,token:code,type:"email"}); if(error){status.textContent="Code incorrect ou expiré : "+error.message;return;} status.textContent="Code validé !"; await checkSession(); } async function checkSession() {
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (!session) return;
   const user = session.user;
@@ -148,9 +148,9 @@ const options = [
   "❌ PERDU"
 ];
 
-let spinning = false;
-let alreadyPlayed = false;
-let rotation = 0;
+
+
+
 
 async function spin() {
   if (spinning || alreadyPlayed) return;
@@ -174,7 +174,7 @@ async function spin() {
   const center = index * slice + slice / 2;
   const target = 360 - center;
 
-  const { data: { user } } = await supabaseClient.auth.getUser();
+  const { data: { user } } = await supabaseClient.auth.getUser(); if(!user){ spinning=false; document.getElementById("spin").disabled=false; document.getElementById("result").textContent="Session expirée : reconnecte-toi avec le lien ou le code reçu par e-mail."; return; }
   const { error: insertError } = await supabaseClient
     .from("participations")
     .insert({ user_id: user.id, email: user.email, resultat: options[index] });
@@ -182,7 +182,7 @@ async function spin() {
     spinning = false;
     alreadyPlayed = true;
     document.getElementById("result").textContent =
-      "Tu as déjà participé avec cette adresse e-mail.";
+      insertError.code==="23505" ? "Tu as déjà participé avec cette adresse e-mail." : "Erreur d'enregistrement : "+insertError.message;
     document.getElementById("spin").textContent = "PARTIE TERMINÉE";
     return;
   }
