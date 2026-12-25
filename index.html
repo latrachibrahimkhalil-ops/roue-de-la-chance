@@ -82,6 +82,8 @@ button:disabled {
   <div id="wheel"></div>
   <button id="spin" onclick="spin()">🎯 TOURNER LA ROUE</button>
   <div id="result"></div>
+<br>
+<button id="changeEmail" onclick="changeEmail()">Utiliser une autre adresse e-mail</button>
 </div>
 
 <script>
@@ -152,6 +154,19 @@ const options = [
 
 
 
+async function changeEmail(){
+ await supabaseClient.auth.signOut();
+ spinning=false; alreadyPlayed=false;
+ document.getElementById("game").style.display="none";
+ document.getElementById("login").style.display="block";
+ document.getElementById("email").value="";
+ document.getElementById("code").value="";
+ document.getElementById("status").textContent="Entre une autre adresse e-mail.";
+ document.getElementById("result").textContent="";
+ const spinBtn=document.getElementById("spin");
+ spinBtn.disabled=false;
+ spinBtn.textContent="🎯 TOURNER LA ROUE";
+}
 async function spin() {
   if (spinning || alreadyPlayed) return;
 
